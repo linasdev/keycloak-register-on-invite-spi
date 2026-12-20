@@ -38,7 +38,7 @@ public class InviteSettingsTab implements UiTabProvider, UiTabProviderFactory<Co
 
     @Override
     public Map<String, String> getParams() {
-        return Map.of("tab", "user-registration");
+        return Map.of("tab", "register-on-invite");
     }
 
     @Override

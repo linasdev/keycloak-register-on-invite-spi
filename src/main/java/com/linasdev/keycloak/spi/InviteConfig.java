@@ -8,7 +8,7 @@ import org.keycloak.provider.ProviderConfigProperty;
 import org.keycloak.services.ui.extend.UiTabProvider;
 
 /**
- * Invite limits. Resolution order per value: realm setting (admin console, Realm settings → User registration,
+ * Invite limits. Resolution order per value: realm setting (admin console, Realm settings → Register on invite settings,
  * needs --features=declarative-ui), then server SPI option, then built-in default.
  */
 public record InviteConfig(String defaultClientId, long defaultValiditySeconds, long maxValiditySeconds, int defaultUseCount, int maxUseCount) {

@@ -56,7 +56,7 @@ Each value is resolved in this order: realm setting, then server option, then bu
 
 A default is capped at its maximum.
 
-**Per realm (admin console):** start Keycloak with `--features=declarative-ui`, then open Realm settings → **User registration** and use the **Register on invite settings** form. Saving needs the manage-realm role. The default client ID must be an existing client of the realm, and the defaults must not exceed the maximums.
+**Per realm (admin console):** start Keycloak with `--features=declarative-ui`, then open Realm settings and use the **Register on invite settings** tab (the last tab, next to User registration). Saving needs the manage-realm role. The default client ID must be an existing client of the realm, and the defaults must not exceed the maximums.
 
 **Server-wide (command line or environment), used when the realm has no setting or the feature is off:**
 

@@ -58,7 +58,7 @@ class InviteSettingsTabTest {
     void describesItselfAsARealmSettingsTab() {
         assertThat(tab.getId()).isEqualTo(InviteSettingsTab.ID);
         assertThat(tab.getPath()).isEqualTo("/:realm/realm-settings/:tab");
-        assertThat(tab.getParams()).isEqualTo(Map.of("tab", "user-registration"));
+        assertThat(tab.getParams()).isEqualTo(Map.of("tab", "register-on-invite"));
         assertThat(tab.getConfigProperties()).isEqualTo(InviteConfig.PROPERTIES);
     }
 

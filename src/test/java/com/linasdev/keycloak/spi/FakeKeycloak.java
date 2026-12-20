@@ -17,7 +17,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.keycloak.Token;
-import org.keycloak.component.ComponentModel;
+import org.keycloak.models.AuthenticationExecutionModel;
+import org.keycloak.models.AuthenticationFlowModel;
+import org.keycloak.models.AuthenticatorConfigModel;
 import org.keycloak.models.ClientModel;
 import org.keycloak.models.KeycloakContext;
 import org.keycloak.models.KeycloakSession;
@@ -30,6 +32,7 @@ import org.keycloak.representations.JsonWebToken;
 /** A mocked Keycloak session with an in-memory single-use store and a token manager that "signs" by lookup. */
 final class FakeKeycloak {
     static final String REALM_NAME = "test";
+    static final String REGISTRATION_FLOW_ID = "registration-flow";
     static final String BASE_URI = "https://kc.example.com/";
     static final String ISSUER = "https://kc.example.com/realms/test";
 
@@ -43,7 +46,8 @@ final class FakeKeycloak {
     final Set<String> usedKeys = new HashSet<>();
     final Map<String, Long> ttls = new HashMap<>();
     final Map<String, ClientModel> clients = new HashMap<>();
-    final List<ComponentModel> components = new ArrayList<>();
+    final Map<String, List<AuthenticationExecutionModel>> flowExecutions = new HashMap<>();
+    final Map<String, AuthenticatorConfigModel> authenticatorConfigs = new HashMap<>();
     final Map<String, JsonWebToken> signed = new HashMap<>();
     final List<RealmModel> contextRealmHistory = new ArrayList<>();
 
@@ -65,7 +69,13 @@ final class FakeKeycloak {
         when(realm.getName()).thenReturn(REALM_NAME);
         when(realm.getId()).thenReturn("realm-id");
         when(realm.getClientByClientId(anyString())).thenAnswer(invocation -> clients.get(invocation.<String>getArgument(0)));
-        when(realm.getComponentsStream(anyString(), anyString())).thenAnswer(invocation -> components.stream());
+        AuthenticationFlowModel registrationFlow = new AuthenticationFlowModel();
+        registrationFlow.setId(REGISTRATION_FLOW_ID);
+        when(realm.getRegistrationFlow()).thenReturn(registrationFlow);
+        when(realm.getAuthenticationExecutionsStream(anyString()))
+                .thenAnswer(invocation -> flowExecutions.getOrDefault(invocation.<String>getArgument(0), List.of()).stream());
+        when(realm.getAuthenticatorConfigById(anyString()))
+                .thenAnswer(invocation -> authenticatorConfigs.get(invocation.<String>getArgument(0)));
 
         when(tokens.encode(any(Token.class))).thenAnswer(invocation -> {
             JsonWebToken token = invocation.getArgument(0);
@@ -111,11 +121,40 @@ final class FakeKeycloak {
         return client;
     }
 
+    /** Saves the invite step's config, with the step inside the "registration form" sub-flow like in the default flow. */
     void setRealmSettings(Map<String, String> values) {
-        ComponentModel component = new ComponentModel();
-        component.setProviderId(InviteSettingsTab.ID);
-        values.forEach(component::put);
-        components.add(component);
+        addExecution(REGISTRATION_FLOW_ID, "registration-user-creation", null);
+        addSubFlow(REGISTRATION_FLOW_ID, "registration-form-flow");
+        addExecution("registration-form-flow", "registration-password-action", null);
+        addInviteStep("registration-form-flow", values);
+    }
+
+    /** Adds the invite step to a flow, with a saved config when values are given. */
+    void addInviteStep(String flowId, Map<String, String> values) {
+        addExecution(flowId, InviteRegistrationFormActionFactory.ID, values);
+    }
+
+    void addExecution(String flowId, String authenticator, Map<String, String> config) {
+        AuthenticationExecutionModel execution = new AuthenticationExecutionModel();
+        execution.setAuthenticator(authenticator);
+
+        if (config != null) {
+            String configId = "config-" + authenticatorConfigs.size();
+            AuthenticatorConfigModel configModel = new AuthenticatorConfigModel();
+            configModel.setId(configId);
+            configModel.setConfig(config);
+            authenticatorConfigs.put(configId, configModel);
+            execution.setAuthenticatorConfig(configId);
+        }
+
+        flowExecutions.computeIfAbsent(flowId, id -> new ArrayList<>()).add(execution);
+    }
+
+    void addSubFlow(String flowId, String subFlowId) {
+        AuthenticationExecutionModel execution = new AuthenticationExecutionModel();
+        execution.setAuthenticatorFlow(true);
+        execution.setFlowId(subFlowId);
+        flowExecutions.computeIfAbsent(flowId, id -> new ArrayList<>()).add(execution);
     }
 
     InviteService service() {

@@ -2,7 +2,7 @@
 
 > [!WARNING]
 > **This project was generated with AI assistance.**
-> The code, tests, configuration and this documentation were written by an AI coding assistant (Claude, via OpenCode). They have not had a full independent human security review, and the extension has not been tested against a running Keycloak server. The tests use mocked Keycloak classes, so the admin authentication, token signing, registration flow and admin console settings tab are untested in a real server. Review the code and test it in your own environment before using it in production.
+> The code, tests, configuration and this documentation were written by an AI coding assistant (Claude, via OpenCode). They have not had a full independent human security review, and the extension has not been tested against a running Keycloak server. The tests use mocked Keycloak classes, so the admin authentication, token signing, registration flow and flow step settings are untested in a real server. Review the code and test it in your own environment before using it in production.
 
 Invite-only registration for Keycloak 26.8. Admins create time-limited invite links through an admin API. Opening a link gives access to the realm's registration page, and registration without a valid invite is rejected.
 
@@ -56,9 +56,9 @@ Each value is resolved in this order: realm setting, then server option, then bu
 
 A default is capped at its maximum.
 
-**Per realm (admin console):** start Keycloak with `--features=declarative-ui`, then open Realm settings and use the **Register on invite settings** tab (the last tab, next to User registration). Saving needs the manage-realm role. The default client ID must be an existing client of the realm, and the defaults must not exceed the maximums.
+**Per realm (admin console):** open Authentication → your registration flow and click the gear icon on the **Invite Token Validation** step. The settings are stored with that step, so they apply to the realm whose registration flow contains it. If the step has no saved settings, or isn't in the realm's registration flow, the server options and then the built-in defaults apply. Values that are not positive whole numbers are ignored and fall back the same way. Editing needs the manage-realm role.
 
-**Server-wide (command line or environment), used when the realm has no setting or the feature is off:**
+**Server-wide (command line or environment), used when the realm has no setting:**
 
     --spi-realm-restapi-extension--invites--default-client-id=account
     --spi-realm-restapi-extension--invites--default-validity-seconds=604800
@@ -85,4 +85,4 @@ Revocation and usage state live in Keycloak's single-use object store. Nothing a
 
     mvn test
 
-The tests use JUnit, Mockito and AssertJ with mocked Keycloak classes. They cover the invite logic, the configuration, the settings tab, the registration step and the endpoints, but not a running Keycloak server.
+The tests use JUnit, Mockito and AssertJ with mocked Keycloak classes. They cover the invite logic, the configuration lookup, the registration step and the endpoints, but not a running Keycloak server.

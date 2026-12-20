@@ -30,7 +30,7 @@ public class InviteRegistrationFormActionFactory implements FormActionFactory {
 
     @Override
     public boolean isConfigurable() {
-        return false;
+        return true;
     }
 
     @Override
@@ -50,7 +50,7 @@ public class InviteRegistrationFormActionFactory implements FormActionFactory {
 
     @Override
     public List<ProviderConfigProperty> getConfigProperties() {
-        return List.of();
+        return InviteConfig.PROPERTIES;
     }
 
     @Override

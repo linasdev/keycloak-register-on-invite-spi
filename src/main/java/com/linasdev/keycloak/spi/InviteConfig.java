@@ -2,14 +2,15 @@ package com.linasdev.keycloak.spi;
 
 import java.util.List;
 import org.keycloak.Config;
-import org.keycloak.component.ComponentModel;
+import java.util.Map;
+import org.keycloak.models.AuthenticationExecutionModel;
+import org.keycloak.models.AuthenticatorConfigModel;
 import org.keycloak.models.RealmModel;
 import org.keycloak.provider.ProviderConfigProperty;
-import org.keycloak.services.ui.extend.UiTabProvider;
 
 /**
- * Invite limits. Resolution order per value: realm setting (admin console, Realm settings → Register on invite settings,
- * needs --features=declarative-ui), then server SPI option, then built-in default.
+ * Invite limits. Resolution order per value: realm setting (admin console, the gear icon on the "Invite Token Validation"
+ * step of the realm's registration flow), then server SPI option, then built-in default.
  */
 public record InviteConfig(String defaultClientId, long defaultValiditySeconds, long maxValiditySeconds, int defaultUseCount, int maxUseCount) {
     private static final String FALLBACK_DEFAULT_CLIENT_ID = "account";
@@ -93,10 +94,7 @@ public record InviteConfig(String defaultClientId, long defaultValiditySeconds, 
 
     /** Reads the realm's saved settings, falling back to the server defaults for anything missing or invalid. */
     public static InviteConfig load(RealmModel realm) {
-        ComponentModel model = realm.getComponentsStream(realm.getId(), UiTabProvider.class.getName())
-                .filter(c -> InviteSettingsTab.ID.equals(c.getProviderId()))
-                .findFirst()
-                .orElse(null);
+        Map<String, String> model = findStepConfig(realm);
 
         InviteConfig fallback = serverDefaults;
         String defaultClientId = nonBlank(model == null ? null : model.get(DEFAULT_CLIENT_ID), fallback.defaultClientId());
@@ -167,5 +165,33 @@ public record InviteConfig(String defaultClientId, long defaultValiditySeconds, 
         } catch (RuntimeException e) {
             return fallbackValue;
         }
+    }
+
+    /** The saved config of the invite step in the realm's registration flow, or null if there is none. */
+    private static Map<String, String> findStepConfig(RealmModel realm) {
+        if (realm.getRegistrationFlow() == null) {
+            return null;
+        }
+
+        AuthenticatorConfigModel config = findStepConfig(realm, realm.getRegistrationFlow().getId());
+        return config == null ? null : config.getConfig();
+    }
+
+    private static AuthenticatorConfigModel findStepConfig(RealmModel realm, String flowId) {
+        for (AuthenticationExecutionModel execution : realm.getAuthenticationExecutionsStream(flowId).toList()) {
+            if (InviteRegistrationFormActionFactory.ID.equals(execution.getAuthenticator())) {
+                return execution.getAuthenticatorConfig() == null ? null : realm.getAuthenticatorConfigById(execution.getAuthenticatorConfig());
+            }
+
+            if (execution.isAuthenticatorFlow()) {
+                AuthenticatorConfigModel nested = findStepConfig(realm, execution.getFlowId());
+
+                if (nested != null) {
+                    return nested;
+                }
+            }
+        }
+
+        return null;
     }
 }

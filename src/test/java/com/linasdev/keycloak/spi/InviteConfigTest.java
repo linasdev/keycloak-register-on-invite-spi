@@ -174,12 +174,51 @@ class InviteConfigTest {
     }
 
     @Test
-    void settingsOfOtherComponentProvidersAreIgnored() {
+    void findsTheInviteStepDirectlyInTheRegistrationFlow() {
         FakeKeycloak keycloak = new FakeKeycloak();
-        org.keycloak.component.ComponentModel other = new org.keycloak.component.ComponentModel();
-        other.setProviderId("something-else");
-        other.put(InviteConfig.DEFAULT_CLIENT_ID, "intruder");
-        keycloak.components.add(other);
+        keycloak.addInviteStep(FakeKeycloak.REGISTRATION_FLOW_ID, Map.of(InviteConfig.DEFAULT_CLIENT_ID, "top-level"));
+
+        assertThat(InviteConfig.load(keycloak.realm).defaultClientId()).isEqualTo("top-level");
+    }
+
+    @Test
+    void findsTheInviteStepInsideNestedSubFlows() {
+        FakeKeycloak keycloak = new FakeKeycloak();
+        keycloak.addSubFlow(FakeKeycloak.REGISTRATION_FLOW_ID, "level-1");
+        keycloak.addSubFlow("level-1", "level-2");
+        keycloak.addInviteStep("level-2", Map.of(InviteConfig.DEFAULT_CLIENT_ID, "deep"));
+
+        assertThat(InviteConfig.load(keycloak.realm).defaultClientId()).isEqualTo("deep");
+    }
+
+    @Test
+    void usesDefaultsWhenTheStepHasNoSavedConfig() {
+        FakeKeycloak keycloak = new FakeKeycloak();
+        keycloak.addInviteStep(FakeKeycloak.REGISTRATION_FLOW_ID, null);
+
+        assertThat(InviteConfig.load(keycloak.realm).defaultClientId()).isEqualTo("account");
+    }
+
+    @Test
+    void usesDefaultsWhenTheStepIsNotInTheRegistrationFlow() {
+        FakeKeycloak keycloak = new FakeKeycloak();
+        keycloak.addInviteStep("some-other-flow", Map.of(InviteConfig.DEFAULT_CLIENT_ID, "elsewhere"));
+
+        assertThat(InviteConfig.load(keycloak.realm).defaultClientId()).isEqualTo("account");
+    }
+
+    @Test
+    void configOfOtherStepsIsIgnored() {
+        FakeKeycloak keycloak = new FakeKeycloak();
+        keycloak.addExecution(FakeKeycloak.REGISTRATION_FLOW_ID, "some-other-step", Map.of(InviteConfig.DEFAULT_CLIENT_ID, "intruder"));
+
+        assertThat(InviteConfig.load(keycloak.realm).defaultClientId()).isEqualTo("account");
+    }
+
+    @Test
+    void usesDefaultsWhenTheRealmHasNoRegistrationFlow() {
+        FakeKeycloak keycloak = new FakeKeycloak();
+        when(keycloak.realm.getRegistrationFlow()).thenReturn(null);
 
         assertThat(InviteConfig.load(keycloak.realm).defaultClientId()).isEqualTo("account");
     }
